@@ -4,7 +4,7 @@
 
 DeepSeek Harness 的跨 provider 峰谷路由插件 + 公开 SKILL。详见 [SKILL.md](./SKILL.md)。
 
-当前版本：**v0.16.1**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在设置页标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认当前加载的是哪一版。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
+当前版本：**v0.17.8**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在设置页标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认当前加载的是哪一版。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
 
 宿主兼容：已在 `@deepseek-ai/dsh` **0.2.0-rc.2**、**0.2.1-rc.2** 与 **0.2.2-rc.1**（桌面端 0.14.0 内置核心，v0.16.0 起显式声明）上逐条核过接缝并实测加载；`peerDependencies` 逐条声明这三条线，**新的 rc 线不会被 `^0.2.x` 自动带入**，需要显式加一项——`scripts/host-compat.test.mjs` 会因此变红。
 
@@ -35,6 +35,34 @@ DeepSeek Harness 的跨 provider 峰谷路由插件 + 公开 SKILL。详见 [SKI
   - **已知限制**：行首位置由宿主条件渲染，下列四种行**不渲染**该插槽，小灯在这些时刻不显示——归档（archived）、空白（blank）、**正在运行**（显示状态点）、**有未读标记**。依据：`.recon/workspace.client.js` 里 `!row.archived && !row.blank && (showStatus ? … : unread ? … : renderSlot("sidebar.session.row.leading", …))`。这是宿主行为，插件不去改它。
   - 另需注意：小灯反映的是**开关意图**，不是"此刻一定生效"。若策略目标不在 provider 目录里（模型下线/改名），插件会保持会话原模型并写入 `warnings`（设置页红/黄横幅），`debug.log` 同时留一行 `warning: …`；目录恢复后自动清除。
 - **多端可用**：开关同时挂在左侧边栏底部与 composer 输入区左侧。窄屏（<1024px 侧边栏自动收起、Windows/macOS 收起态整列宽度为 0）时由 composer 入口兜底，两个入口共享同一份状态。
+
+## 最小可用条件（Provider 要求）
+
+避峰岗的省钱能力建立在**跨 provider 换班**上，因此最小范围可用要求用户同时具备下面三类 provider，缺一不可：
+
+| # | Provider 类别 | 具体例子 | 在避峰岗里的职责 |
+|---|---|---|---|
+| 1 | **DS Flash**（DeepSeek） | `deepseek-official` / `deepseek-flash`（DeepSeek-V4.1-Flash） | 谷时主力，承担执行与常规判断 |
+| 2 | **GPT 系列**（Codex / ChatGPT） | `codex` / `gpt-6.2-sol`、`gpt-6.2-astra` | 峰时同能力替换；替代人工的裁决固定用 Astra 档 |
+| 3 | **某一小模型** | 7B/9B 级模型（如 Qwen2.5-7B、GLM-Z1-9B），经小模型网关或等价通道调用 | 判断任务抽象度，决定走哪一档 |
+
+### 为什么必须三类
+
+- **只有 DeepSeek**：没有可换班的峰值模型，峰谷策略恒定为同一家 provider，避峰失效。
+- **只有 GPT**：谷时没有便宜主力，退化成「全程订阅」，省不到 API 钱。
+- **缺小模型**：抽象度只能靠关键词规则猜，实测会判错——「只回复 OK 两个字符」曾被判为最抽象，
+  峰时直接调用最贵的模型；改用小模型分档后同一句被正确判为执行档。
+
+### 缺一类时的实际降级
+
+| 缺失 | 行为 |
+|---|---|
+| 缺 DS Flash | 谷时主力不存在，策略无法成立；不应启用 |
+| 缺 GPT 系列 | 峰时无法换班，退化为全程 DeepSeek——能跑，但没有避峰收益 |
+| 缺小模型 | 退化为确定性关键词分类；可能把普通任务误判为高档并调用贵模型 |
+
+边界：小模型只用于**分档判断**，不写业务产出，也不得据此推出产品结论。分档失败（超时、限流、
+解析不到）必须回退到确定性规则，不得阻塞请求。
 
 ## 目录
 

@@ -16,6 +16,16 @@
 
 **1.0 的条件**：路由语义与配置格式冻结，并经过若干个版本的实际使用。在那之前的破坏性变更会写在下面。
 
+## [0.17.8] - 2026-11-20
+
+**声明优先于成员创建时的 max 基线**：修掉“execute 任务被 Astra Max 兜底”的优先级冲突。
+
+- 派单任务带 `judgement` 时，档位由声明决定；即使成员会话是用
+  `reasoningEffort=max` 创建的，也不再走 `max-advanced` 轴。
+- 单 Session 显式覆盖与角色规则仍然优先于声明；普通用户会话没有声明，
+  “我选了 Max 就别降我”的行为不变。
+- 抑制时写 `declared-overrides-max` 调试行，便于核对是哪一条任务声明把
+  Max 基线压回低/中档。
 ## [0.17.7] - 2026-11-20
 
 **按主控声明路由**：任务记录里的 `judgement` 取代文本评分。
@@ -27,17 +37,6 @@
 优先级：单 Session 显式覆盖 > 声明 > 文本评分；旧任务无声明时仍按任务文本评分。
 决策记录 `tierReason=declared:<judgement>` 与 `scoreSource=declared:<taskId>:<judgement>`，
 便于发现派单标错。
-
-## [0.17.8] - 2026-11-20
-
-**声明优先于成员创建时的 max 基线**：修掉“execute 任务被 Astra Max 兜底”的优先级冲突。
-
-- 派单任务带 `judgement` 时，档位由声明决定；即使成员会话是用
-  `reasoningEffort=max` 创建的，也不再走 `max-advanced` 轴。
-- 单 Session 显式覆盖与角色规则仍然优先于声明；普通用户会话没有声明，
-  “我选了 Max 就别降我”的行为不变。
-- 抑制时写 `declared-overrides-max` 调试行，便于核对是哪一条任务声明把
-  Max 基线压回低/中档。
 
 ## [0.17.6] - 2026-11-20
 

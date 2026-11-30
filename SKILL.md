@@ -5,7 +5,7 @@ description: "避峰岗：谷时让 DeepSeek 扛大梁，峰时换 ChatGPT Plus 
 
 # 避峰岗（Peak Avoidance Post）
 
-> 当前版本 **v0.16.1**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在「设置 → 避峰岗」标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
+> 当前版本 **v0.17.8**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在「设置 → 避峰岗」标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
 >
 > 宿主兼容：已在 `@deepseek-ai/dsh` **0.2.0-rc.2**、**0.2.1-rc.2** 与 **0.2.2-rc.1**（桌面端 0.14.0 内置核心）上实测；`peerDependencies` 逐条声明这三条线，新 rc 线要显式加进去（见 `scripts/host-compat.test.mjs`）。无 GUI 复核见 `docs/HEADLESS_VERIFY.md`。
 
@@ -18,6 +18,20 @@ DeepSeek 官方峰谷定价（2026-08-17 起）：
 - **高峰时段**：北京时间周一至周五（不含中国法定节假日）`09:00–12:00`、`14:00–18:00`
 - **空闲时段**：其余全部时间，含周末与法定节假日全天
 - 闲时价格 = 峰时的 1/2
+
+
+## 最小可用条件：三类 provider 缺一不可
+
+避峰岗靠跨 provider 换班省钱，最小范围可用要求同时具备：
+
+1. **DS Flash**（DeepSeek，`deepseek-flash`）——谷时主力；
+2. **GPT 系列**（Codex / ChatGPT，如 `gpt-6.2-sol`、`gpt-6.2-astra`）——峰时同能力替换；
+3. **某一小模型**（7B/9B 级）——判断任务抽象度，决定档位。
+
+缺一类的后果：缺 DS Flash 策略不成立；缺 GPT 峰时无法换班、退化为全程 DeepSeek；
+缺小模型只能靠关键词猜档位，实测会把「只回复 OK」判成最抽象并调用最贵模型。
+
+小模型只做分档，不写业务产出；分档失败必须回退到确定性规则，不得阻塞请求。
 
 ## 它能干什么
 
