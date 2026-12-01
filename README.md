@@ -4,13 +4,15 @@
 
 DeepSeek Harness 的跨 provider 峰谷路由插件 + 公开 SKILL。详见 [SKILL.md](./SKILL.md)。
 
-当前版本：**v0.17.8**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在设置页标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认当前加载的是哪一版。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
+当前版本：**v0.18.1**（pre-1.0）。版本号唯一来源是 `package.json`；运行时可在设置页标题下方或 `debug.log` 的 `apply: vX.Y.Z, …` 行确认当前加载的是哪一版。变更记录与版本策略见 [CHANGELOG.md](./CHANGELOG.md)。
 
 宿主兼容：已在 `@deepseek-ai/dsh` **0.2.0-rc.2**、**0.2.1-rc.2** 与 **0.2.2-rc.1**（桌面端 0.14.0 内置核心，v0.16.0 起显式声明）上逐条核过接缝并实测加载；`peerDependencies` 逐条声明这三条线，**新的 rc 线不会被 `^0.2.x` 自动带入**，需要显式加一项——`scripts/host-compat.test.mjs` 会因此变红。
 
 0.16.0 在 **0.2.2-rc.1 headless 真核**上验证了新接缝（`agent/inbox/inserted` 的 `select()`，见 `docs/VERIFICATION_routing_v2.md`）；无 GUI 复核方式见 `docs/HEADLESS_VERIFY.md`。`internal/get` 的默认模型层在 0.2.2-rc.1 未被读取，已降级——新会话首条消息不再预览路由目标。
 
 0.16.1 起，**普通 subagent 与 AgentTeams 成员的消息也参与路由**：用户意图 source 为 `user` / `agent-teams`；`system-prompt`、`runtime-context`、`model-selection`、`subagent-settled`、`plugin` 等注入类明确排除。详见下文「子智能体 / AgentTeams 成员也受路由」。
+
+AgentTeams 集成模式（0.18.1 契约）使用 `contractVersion: 1` / `mode: agent-teams-complex`：规划和新成员创建先在路由器的全局/队长开关内选路；`member-started` 后子会话永久冻结给 AgentTeams，`member-aborted` 则释放预留 id。`agent/inbox/inserted`、`agent/turn-stopping`、恢复、全局/单会话开关和重启都不会再次改动托管子会话。旧的未注册 `agent-teams` 消息仍按普通意图 source 路由。完整状态机见 [docs/AGENT_TEAMS_CONTRACT.md](./docs/AGENT_TEAMS_CONTRACT.md)。
 
 设置页的 **刷新模型列表** 会重新拉取 Provider 和模型，不重载配置、不保存策略，也不清空尚未保存的选择；刷新时禁用重复点击，失败显示错误并保留旧目录。刷新读取宿主当前提供的模型列表，不承诺清除第三方适配器内部缓存。
 
@@ -22,7 +24,7 @@ DeepSeek Harness 的跨 provider 峰谷路由插件 + 公开 SKILL。详见 [SKI
 - **峰谷窗口与节假日可编辑**：设置页直接增删峰时窗口和节假日（按年分组、内置 2025/2026/2027 整年预设）；窗口必须 start < end 且不跨午夜，非法输入就地报错。
 - **目标不可路由时可见告警**：不可用目标会回退并显示红/黄告警（`get.warnings`），`recentWarnings` 保留 cleared 历史；不再只在 `debug.log` 里静默回退。
 - **跨窗口/多进程状态同步**：`state.json` v2（revision + 每键时间戳 + tombstones + applied/restore）用锁 + 原子写 + 逐键较新合并；设置页可见时 3 秒轮询，多窗口不一致时给「重新加载/用我的覆盖」冲突条；`set` 带 `expectedRevision` 乐观并发。
-- **子智能体 / AgentTeams 成员也受路由**：消息 source 为 `user` 或 `agent-teams` 时按用户意图分级/路由；`system-prompt`、`runtime-context`、`model-selection`、`subagent-settled`、`plugin` 等注入类排除；未知 source 跳过并记 `source-kind:<kind>` 限流日志。分级前会剥离 `AgentTeams message from …:` / `Agent <id> sent a message:` 投递前缀。
+- **子智能体 / AgentTeams 生命周期**：普通 subagent 与未注册 `agent-teams` 消息仍按用户意图分级/路由；已通过 `member-started` 注册的 AgentTeams 子会话走永久 pass-through。规划与新成员创建使用同步插件事件在持久化/创建前选路。`system-prompt`、`runtime-context`、`model-selection`、`subagent-settled`、`plugin` 等注入类排除；未知 source 跳过并记 `source-kind:<kind>` 限流日志。分级前会剥离投递前缀。
 - **首启引导**：第一次打开设置页会显示一条可关闭、不阻塞保存的引导条（默认关闭、三档含义、每档峰谷表/节假日在哪），保存一次后不再出现；是否首次由 `get.firstRun` 判定（启动时无 `policy.json`=true，本进程保存成功后=false，v1 迁移文件存在=false）。
 - **Provider / 模型一律下拉选择**：候选来自运行时**已注册的全部 provider**——API 与你装的订阅套餐并列（如 DeepSeek、ChatGPT Plus / Codex、Claude、Grok、Copilot、Antigravity），模型经该 provider 的 `listModels` 接口读取。避峰岗自身**不会**出现在候选里：它是 provider 之上的一层选择器逻辑，不是 provider。
 - **左侧「启用避峰岗」开关**：默认关闭 = 纯透传，行为与未装插件一致。开启后由避峰岗决定实际调用的模型，**连会话里已经选过的模型也会被改写**（会话自带的模型选择器本身不改动，只做功能接管 + 尽力而为的置灰提示）。启用状态有独立于策略配置的全局默认与每会话覆盖；要让某个已有会话生效，检查该会话实际使用的开关状态，而不只看全局开关。

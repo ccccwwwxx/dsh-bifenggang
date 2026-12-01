@@ -369,6 +369,7 @@ function pvOutcomeText(outcome, t) {
     case 'selected': return t('outcomeSelected')
     case 'noop-same': return t('outcomeNoop')
     case 'unroutable': return t('outcomeUnroutable')
+    case 'blocked': return t('outcomeBlocked')
     case 'select-failed': return t('outcomeSelectFailed')
     case 'host-unsupported': return t('outcomeDisabled')
     case 'disabled': return t('outcomeDisabled')
@@ -1332,6 +1333,7 @@ function PolicySettingsSection({ rpc, t }) {
               decision && decision.tier ? pvTierLabel(decision.tier, t) : '',
               decision && decision.outcome ? pvOutcomeText(decision.outcome, t) : '',
               decision && decision.target ? pvTripleText(decision.target) : '',
+              decision && decision.blockedTarget ? `${t('blockedTarget')}: ${pvTripleText(decision.blockedTarget)}` : '',
               decision && decision.costReason ? pvCostReasonText(decision.costReason, t) : '',
             ].filter((part) => part !== '').join(' · '))),
         )

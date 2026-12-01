@@ -98,6 +98,23 @@ check('clearing an override writes a tombstone that a stale peer cannot resurrec
   eq(a2.getSession('x').enabled, null, 'follow default after clear')
 })
 
+check('fixed same-millisecond peers cannot resurrect a cleared override', async () => {
+  writeDisk({ enabled: false, sessions: {} })
+  const fixed = 1_900_000_000_000
+  const a = newStore({ now: () => fixed })
+  await a.setSessionEnabled('x', true)
+  const b = newStore({ now: () => fixed })
+  await b.setSessionEnabled('x', false)
+  await a.setSessionEnabled('x', null)
+  const disk = readDisk()
+  if (Object.prototype.hasOwnProperty.call(disk.sessions, 'x')) {
+    throw new Error(`same-ms cleared override resurrected: ${JSON.stringify(disk.sessions)}`)
+  }
+  if (!disk.tombstones.x) throw new Error('same-ms tombstone missing')
+  const reopened = newStore({ now: () => fixed })
+  eq(reopened.getSession('x').enabled, null, 'fixed-clock tombstone wins the tie')
+})
+
 check('revision is monotonic and every write carries a schemaVersion', async () => {
   writeDisk({ enabled: false, sessions: {} })
   const store = newStore()
@@ -145,6 +162,46 @@ check('per-session maps are bounded (oldest updatedAt evicted)', async () => {
   const disk = readDisk()
   eq(Object.keys(disk.sessions).length, 3, 'cap enforced')
   eq(Object.keys(disk.sessions), ['c', 'd', 'e'], 'newest three survive')
+})
+
+check('managed AgentTeams children serialize, survive restart, and share the state bound', async () => {
+  writeDisk({ enabled: false, sessions: {} })
+  const store = newStore({ maxSessions: 2 })
+  await store.setManaged('child-a', {
+    owner: 'agent-teams',
+    mode: 'agent-teams-complex',
+    teamId: 'team',
+    name: 'worker',
+    role: 'implementer',
+    routeDecisionId: 'decision-a',
+  })
+  const reopened = newStore({ maxSessions: 2 })
+  eq(reopened.isManaged('child-a'), true, 'managed survives restart')
+  eq(reopened.managedJson()['child-a'].teamId, 'team', 'team metadata')
+  eq(reopened.managedJson()['child-a'].role, 'implementer', 'role metadata')
+  eq(reopened.managedJson()['child-a'].owner, 'agent-teams', 'owner metadata')
+  eq(reopened.managedJson()['child-a'].mode, 'agent-teams-complex', 'mode metadata')
+  eq(reopened.managedJson()['child-a'].routeDecisionId, 'decision-a', 'decision metadata')
+  await reopened.setManaged('child-b', { teamId: 'team', name: 'reviewer' })
+  await reopened.setManaged('child-c', { teamId: 'team', name: 'verifier' })
+  const disk = readDisk()
+  eq(Object.keys(disk.managed), ['child-b', 'child-c'], 'managed entries participate in bounded eviction')
+  const merged = state.mergeState(state.normalizeState({ managed: {
+    'child-d': { teamId: 'disk-team', name: 'disk-worker', at: 20 },
+  } }), state.normalizeState({ managed: {
+    'child-d': { teamId: 'memory-team', name: 'memory-worker', at: 10 },
+  } }))
+  eq(merged.managed.get('child-d').teamId, 'disk-team', 'newer managed metadata wins during merge')
+
+  const released = newStore({ maxSessions: 2 })
+  await released.removeManaged('child-b')
+  const afterRelease = newStore({ maxSessions: 2 })
+  eq(afterRelease.isManaged('child-b'), false, 'release survives restart')
+  eq(afterRelease.managedJson()['child-b'], undefined, 'released record removed')
+  const stale = state.mergeState(state.normalizeState({
+    managed: { 'child-b': { teamId: 'team', name: 'reviewer', at: 1 } },
+  }), afterRelease.state)
+  eq(stale.managed.has('child-b'), false, 'release tombstone beats a stale peer record')
 })
 
 check('reloadFromDisk adopts an external (manual) edit', async () => {

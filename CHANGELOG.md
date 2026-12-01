@@ -16,6 +16,33 @@
 
 **1.0 的条件**：路由语义与配置格式冻结，并经过若干个版本的实际使用。在那之前的破坏性变更会写在下面。
 
+## [0.18.1] - 2026-12-01
+
+**AgentTeams 完整生命周期契约**
+
+- 四项生命周期事件统一使用 `contractVersion: 1` /
+  `mode: agent-teams-complex`；旧事件省略版本仍可读，未知版本安全返回
+  `contract-incompatible`。
+- 规划请求只有在全局开关和队长会话均启用时才自动选路；强制 `high`、不继承
+  `max` 基线，并在活队长上验证、选择。活动路由器无法提供可验证高档时，不降级、
+  不落盘低/中档计划。
+- 新成员请求携带队长、结构化任务与 judgement。路由优先级为
+  explicit > decoupled role > fixed/per-tier role > task judgement/classifier
+  > no route；自动选路同样受全局和队长开关约束。
+- `member-started` 在首条提示前持久化 owner、mode、team、name、role、
+  routeDecisionId 与时间戳。托管子会话在 inbox、turn-stopping、restore、开关、
+  单会话覆盖和重启后都不会再次 `model.select()`。
+- `member-aborted` 在激活失败后删除托管记录并写 `managedTombstones`，防止旧快照
+  或重启复活预留 id。
+- `state.json` 逻辑时钟逐次递增，并用固定时钟回归钉住同毫秒清除墓碑；托管记录
+  参与逐键合并、上限淘汰和原子写。
+
+**已知边界**
+
+- 本轮只在本地源码和最小 in-process host 测试中验证，未安装到 live profile，
+  未重启 `dsh-web`。运行中安装包是否已带本契约，以加载版本和 debug.log 为准。
+- 真实 DSH 调度器、GUI 和跨进程实际重启仍属于集成验收范围。
+
 ## [0.17.8] - 2026-11-20
 
 **声明优先于成员创建时的 max 基线**：修掉“execute 任务被 Astra Max 兜底”的优先级冲突。
